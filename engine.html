@@ -1,593 +1,530 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Engine Control Room Simulator</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background: #0a0e0f;
-            font-family: 'Courier New', monospace;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            color: #c0c8cc;
-        }
-        .container {
-            width: 95vw;
-            max-width: 1200px;
-            padding: 20px;
-        }
-        h1 {
-            color: #00b4d8;
-            text-align: center;
-            letter-spacing: 3px;
-            font-size: 1.5em;
-            margin-bottom: 20px;
-            text-shadow: 0 0 10px rgba(0,180,216,0.5);
-        }
-        .status-bar {
-            background: #1a1f22;
-            border: 1px solid #2a3035;
-            border-radius: 4px;
-            padding: 12px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .status-light {
-            width: 15px;
-            height: 15px;
-            border-radius: 50%;
-            display: inline-block;
-            margin-right: 8px;
-        }
-        .light-green { background: #2dc653; box-shadow: 0 0 12px #2dc653; }
-        .light-red { background: #dc2f02; box-shadow: 0 0 12px #dc2f02; animation: pulse 0.8s infinite; }
-        .light-amber { background: #f48c06; box-shadow: 0 0 12px #f48c06; }
-        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
-        .dashboard {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
-        }
-        @media (min-width: 900px) {
-            .dashboard { grid-template-columns: 1fr 1fr 1fr; }
-        }
-        .panel {
-            background: #1a1f22;
-            border: 1px solid #2a3035;
-            border-radius: 6px;
-            padding: 15px;
-        }
-        .panel h3 {
-            color: #00b4d8;
-            font-size: 0.8em;
-            letter-spacing: 2px;
-            text-align: center;
-            margin-bottom: 12px;
-            border-bottom: 1px solid #2a3035;
-            padding-bottom: 6px;
-        }
-        .gauge-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-        }
-        .gauge-box {
-            text-align: center;
-            background: #0d1114;
-            border-radius: 4px;
-            padding: 8px;
-        }
-        .gauge-value {
-            font-size: 1.8em;
-            font-weight: bold;
-            color: #00b4d8;
-            text-shadow: 0 0 8px rgba(0,180,216,0.4);
-        }
-        .gauge-label {
-            font-size: 0.65em;
-            color: #8a9095;
-            letter-spacing: 1px;
-        }
-        .gauge-unit {
-            font-size: 0.6em;
-            color: #6a7075;
-        }
-        .controls {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        button {
-            padding: 12px;
-            font-family: 'Courier New', monospace;
-            font-size: 0.9em;
-            font-weight: bold;
-            letter-spacing: 1px;
-            border: 1px solid #2a3035;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: all 0.2s;
-            color: #fff;
-        }
-        button:hover { transform: scale(1.02); filter: brightness(1.3); }
-        button:active { transform: scale(0.97); }
-        .btn-start { background: #1a4a1a; border-color: #2dc653; }
-        .btn-stop { background: #4a1a1a; border-color: #dc2f02; }
-        .btn-emergency {
-            background: #dc2f02;
-            border-color: #ff4444;
-            font-size: 1em;
-            animation: pulse-btn 1.5s infinite;
-        }
-        @keyframes pulse-btn {
-            0%,100% { box-shadow: 0 0 5px #dc2f02; }
-            50% { box-shadow: 0 0 25px #dc2f02; }
-        }
-        .throttle-section {
-            margin-top: 5px;
-        }
-        .throttle-section label {
-            font-size: 0.7em;
-            letter-spacing: 1px;
-            display: block;
-            margin-bottom: 4px;
-        }
-        input[type="range"] {
-            width: 100%;
-            height: 10px;
-            -webkit-appearance: none;
-            background: linear-gradient(90deg, #2dc653, #f48c06, #dc2f02);
-            border-radius: 5px;
-            cursor: pointer;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 22px;
-            height: 22px;
-            background: #e0e0e0;
-            border: 2px solid #00b4d8;
-            border-radius: 50%;
-            cursor: pointer;
-        }
-        .alarm-box {
-            background: #0d1114;
-            border-radius: 4px;
-            padding: 8px;
-            min-height: 60px;
-            font-size: 0.7em;
-            max-height: 150px;
-            overflow-y: auto;
-        }
-        .alarm-msg {
-            padding: 4px 6px;
-            margin: 3px 0;
-            border-radius: 2px;
-            font-size: 0.75em;
-        }
-        .alarm-warn { background: rgba(244,140,6,0.2); border-left: 3px solid #f48c06; }
-        .alarm-crit { background: rgba(220,47,2,0.3); border-left: 3px solid #dc2f02; animation: blink-bg 0.8s infinite; }
-        @keyframes blink-bg { 0%,100%{background:rgba(220,47,2,0.3)} 50%{background:rgba(220,47,2,0.6)} }
-        .engine-block {
-            display: flex;
-            gap: 3px;
-            justify-content: center;
-            align-items: flex-end;
-            height: 80px;
-            margin: 10px 0;
-        }
-        .piston {
-            width: 22px;
-            background: #3a4045;
-            border: 1px solid #5a6065;
-            border-radius: 3px 3px 1px 1px;
-            transition: height 0.15s;
-        }
-        .piston.fire {
-            background: #ff6b35;
-            box-shadow: 0 0 15px rgba(255,107,53,0.7);
-        }
-        .big-rpm {
-            text-align: center;
-            font-size: 3em;
-            font-weight: bold;
-            color: #00b4d8;
-            text-shadow: 0 0 25px rgba(0,180,216,0.6);
-            letter-spacing: 3px;
-        }
-        .info-row {
-            display: flex;
-            justify-content: space-around;
-            flex-wrap: wrap;
-            gap: 8px;
-            font-size: 0.7em;
-            margin-top: 5px;
-            color: #8a9095;
-        }
-        .info-row span { color: #00b4d8; font-weight: bold; }
-        .hint {
-            text-align: center;
-            font-size: 0.6em;
-            color: #4a5055;
-            margin-top: 15px;
-            letter-spacing: 1px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marine Engine Training Simulator</title>
+<style>
+:root{
+  --bg:#071419;--screen:#0a1d24;--panel:#0d2730;--panel2:#12343e;
+  --line:#1d4a57;--line2:#2a6677;--text:#d9e9ed;--muted:#7197a2;
+  --green:#36e28a;--amber:#f3c541;--red:#ff5147;--cyan:#42c8e8;
+  --teal:#19c5c9;--field:#05161b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+button,select{font:inherit}
+.app{max-width:1450px;margin:auto;padding:10px}
+.topbar{
+  display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center;
+  background:linear-gradient(#102b34,#0b2028);border:1px solid var(--line);
+  padding:10px 14px;border-radius:8px 8px 0 0
+}
+.brand h1{font-size:16px;margin:0;letter-spacing:.05em}
+.brand small{color:var(--muted);letter-spacing:.12em}
+.clock,.score,.status{
+  font-family:monospace;border:1px solid var(--line2);background:#06171c;
+  padding:8px 12px;border-radius:5px
+}
+.status.run{color:var(--green);border-color:var(--green)}
+.status.start{color:var(--amber);border-color:var(--amber)}
+.status.alarm{color:var(--red);border-color:var(--red)}
+.alarmbanner{
+  border:1px solid var(--line);border-top:0;background:#0b2027;
+  padding:8px 14px;font-family:monospace;display:flex;gap:12px
+}
+.alarmbanner.active{color:var(--red);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:.45}}
+.main{display:grid;grid-template-columns:1.65fr .85fr;gap:10px;margin-top:10px}
+@media(max-width:1000px){.main{grid-template-columns:1fr}.topbar{grid-template-columns:1fr 1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:10px}
+.panel h2{
+  margin:0 0 9px;font:700 11px monospace;color:var(--muted);
+  letter-spacing:.14em;text-transform:uppercase
+}
+.mimic{width:100%;height:auto;display:block;background:#081b21;border:1px solid var(--line);border-radius:6px}
+.pipe{fill:none;stroke:#294c56;stroke-width:5;stroke-linecap:round}
+.pipe.flow{stroke-dasharray:3 10;animation:flow .75s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-13}}
+.sym{fill:#0c222a;stroke:#2b6475;stroke-width:1.5}
+.runfill{fill:var(--green)}
+.label{fill:#7899a3;font:10px monospace}
+.value{fill:var(--cyan);font:bold 17px monospace}
+.unit{fill:#7899a3;font:9px monospace}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+@media(max-width:700px){.controls{grid-template-columns:1fr 1fr}}
+.ctrl,.action,.tele button,.faultbtn,.smallbtn{
+  background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-radius:5px;padding:10px;cursor:pointer
+}
+.ctrl{display:flex;justify-content:space-between;align-items:center}
+.ctrl .led{width:11px;height:11px;border:1px solid var(--line2);background:#06171c;border-radius:2px}
+.ctrl.on{border-color:var(--green)}
+.ctrl.on .led{background:var(--green);box-shadow:0 0 7px var(--green)}
+.ctrl.warn.on{border-color:var(--amber)}
+.ctrl.warn.on .led{background:var(--amber)}
+.action{font-family:monospace;font-weight:bold}
+.start{border-color:var(--green);color:var(--green)}
+.estop{border-color:var(--red);color:var(--red)}
+.tele{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.tele button{font:10px monospace;color:var(--muted)}
+.tele button.active{background:var(--teal);color:#04181a;border-color:var(--teal);font-weight:bold}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.faults{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.faultbtn.on{border-color:var(--amber);color:var(--amber)}
+.list{font:11px monospace;max-height:180px;overflow:auto;background:#06171c;border:1px solid var(--line);border-radius:5px}
+.row{display:grid;grid-template-columns:65px 60px 1fr 50px;gap:6px;padding:7px;border-bottom:1px solid #12313a}
+.row.alarm{color:var(--red)}
+.row.acked{color:var(--amber)}
+.row.clear{color:var(--muted)}
+.steps{margin:0;padding:0;list-style:none}
+.steps li{padding:7px 8px;margin:3px 0;background:#0b222a;border-left:3px solid var(--line);font-size:12px}
+.steps li.done{border-color:var(--green);color:var(--green)}
+.steps li.active{border-color:var(--amber);background:#14323a}
+.log{height:130px;overflow:auto;background:#06171c;border:1px solid var(--line);border-radius:5px;padding:8px;font:11px/1.55 monospace;color:var(--muted)}
+.log .ok{color:var(--green)}.log .al{color:var(--red)}.log .ev{color:var(--cyan)}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.toolbar select,.toolbar button{background:#06171c;color:var(--text);border:1px solid var(--line2);border-radius:5px;padding:8px}
+canvas{width:100%;height:180px;background:#06171c;border:1px solid var(--line);border-radius:5px}
+.footer{font-size:11px;color:var(--muted);margin-top:8px}
+</style>
 </head>
 <body>
-    <div class="container">
-        <h1>⚙ ENGINE CONTROL ROOM — MAIN ENGINE SIMULATOR</h1>
-
-        <!-- STATUS BAR -->
-        <div class="status-bar">
-            <div>
-                <span class="status-light" id="statusLight"></span>
-                <strong id="statusText" style="letter-spacing:2px;">STANDBY</strong>
-            </div>
-            <div style="color:#f48c06;">
-                ⚠ ALARMS: <strong id="alarmCount">0</strong>
-            </div>
-            <div style="color:#00b4d8; letter-spacing:2px;" id="clock">00:00:00</div>
-        </div>
-
-        <!-- DASHBOARD -->
-        <div class="dashboard">
-            <!-- GAUGES PANEL -->
-            <div class="panel">
-                <h3>📊 ENGINE PARAMETERS</h3>
-                <div class="gauge-row">
-                    <div class="gauge-box">
-                        <div class="gauge-value" id="gRPM">0</div>
-                        <div class="gauge-label">RPM</div>
-                        <div class="gauge-unit">MAX 120</div>
-                    </div>
-                    <div class="gauge-box">
-                        <div class="gauge-value" id="gTemp">25</div>
-                        <div class="gauge-label">TEMP</div>
-                        <div class="gauge-unit">°C</div>
-                    </div>
-                    <div class="gauge-box">
-                        <div class="gauge-value" id="gOil">0.0</div>
-                        <div class="gauge-label">OIL PRESS</div>
-                        <div class="gauge-unit">bar</div>
-                    </div>
-                    <div class="gauge-box">
-                        <div class="gauge-value" id="gFuel">0</div>
-                        <div class="gauge-label">FUEL FLOW</div>
-                        <div class="gauge-unit">L/h</div>
-                    </div>
-                    <div class="gauge-box">
-                        <div class="gauge-value" id="gExh">30</div>
-                        <div class="gauge-label">EXHAUST</div>
-                        <div class="gauge-unit">°C</div>
-                    </div>
-                    <div class="gauge-box">
-                        <div class="gauge-value" id="gLoad">0</div>
-                        <div class="gauge-label">LOAD</div>
-                        <div class="gauge-unit">%</div>
-                    </div>
-                </div>
-                <div class="info-row" style="margin-top:10px;">
-                    POWER: <span id="gPower">0</span> kW |
-                    TORQUE: <span id="gTorque">0</span> Nm
-                </div>
-            </div>
-
-            <!-- ENGINE VISUALIZATION -->
-            <div class="panel">
-                <h3>🔧 MAIN ENGINE — 6-CYLINDER</h3>
-                <div class="engine-block" id="engineBlock"></div>
-                <div class="big-rpm" id="bigRPM">0</div>
-                <div style="text-align:center;font-size:0.65em;color:#6a7075;">REVOLUTIONS PER MINUTE</div>
-                <div class="info-row" style="margin-top:12px;">
-                    RUN HOURS: <span id="gHours">0.0</span> h |
-                    MODEL: <span>MAN B&W 6S50ME-C</span>
-                </div>
-            </div>
-
-            <!-- CONTROLS PANEL -->
-            <div class="panel">
-                <h3>🎛 CONTROLS & ALARMS</h3>
-                <div class="controls">
-                    <div class="throttle-section">
-                        <label>THROTTLE / FUEL RACK: <strong id="throttlePct">0%</strong></label>
-                        <input type="range" id="throttle" min="0" max="100" value="0" step="1">
-                    </div>
-                    <button class="btn-start" id="btnStart">▶ START ENGINE</button>
-                    <button class="btn-stop" id="btnStop">■ STOP ENGINE</button>
-                    <button class="btn-emergency" id="btnEmergency">🛑 EMERGENCY SHUTDOWN</button>
-                    <div style="margin-top:5px;">
-                        <strong style="font-size:0.7em;color:#f48c06;">ACTIVE ALARMS:</strong>
-                        <div class="alarm-box" id="alarmBox">
-                            <span style="color:#4a5055;">No active alarms</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="hint">KEYBOARD: [S] Start &nbsp;|&nbsp; [X] Stop &nbsp;|&nbsp; [E] Emergency &nbsp;|&nbsp; [↑↓] Throttle</div>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <h1>MARINE ENGINE TRAINING SIMULATOR</h1>
+      <small>2-STROKE MAIN ENGINE · COLD START · IAS MIMIC</small>
     </div>
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="score">SCORE <span id="score">100</span></div>
+    <div class="status" id="status">STOPPED</div>
+  </div>
 
-    <script>
-        // ============ ENGINE STATE ============
-        const engine = {
-            running: false,
-            rpm: 0,
-            targetRPM: 0,
-            throttle: 0,
-            temperature: 25,
-            oilPressure: 0,
-            fuelFlow: 0,
-            exhaustTemp: 30,
-            load: 0,
-            power: 0,
-            torque: 0,
-            runHours: 0,
-            firingIdx: 0,
-            fireTimer: 0,
-            emergencyStop: false,
-            alarms: []
-        };
+  <div class="alarmbanner" id="alarmBanner">
+    <b>ALARM</b><span id="alarmText">NO ACTIVE ALARMS</span>
+  </div>
 
-        const MAX_RPM = 120;
-        const IDLE_RPM = 30;
-        const MAX_POWER = 8500; // kW
+  <div class="main">
+    <section>
+      <div class="panel">
+        <div class="toolbar">
+          <select id="mode">
+            <option value="guided">GUIDED MODE</option>
+            <option value="free">FREE MODE</option>
+            <option value="assessment">ASSESSMENT MODE</option>
+          </select>
+          <select id="scenario">
+            <option value="cold">Cold Start</option>
+            <option value="blackout">Blackout Recovery</option>
+            <option value="lofail">L.O. Pressure Failure</option>
+            <option value="overheat">J.W. Overheat</option>
+          </select>
+          <button id="loadScenario">LOAD SCENARIO</button>
+          <button id="pauseBtn">PAUSE</button>
+          <button id="soundBtn">SOUND ON</button>
+        </div>
 
-        // ============ DOM ELEMENTS ============
-        const $ = (id) => document.getElementById(id);
-        const els = {
-            statusLight: $('statusLight'),
-            statusText: $('statusText'),
-            alarmCount: $('alarmCount'),
-            alarmBox: $('alarmBox'),
-            clock: $('clock'),
-            throttle: $('throttle'),
-            throttlePct: $('throttlePct'),
-            btnStart: $('btnStart'),
-            btnStop: $('btnStop'),
-            btnEmergency: $('btnEmergency'),
-            engineBlock: $('engineBlock'),
-            bigRPM: $('bigRPM'),
-            // Gauges
-            gRPM: $('gRPM'), gTemp: $('gTemp'), gOil: $('gOil'),
-            gFuel: $('gFuel'), gExh: $('gExh'), gLoad: $('gLoad'),
-            gPower: $('gPower'), gTorque: $('gTorque'), gHours: $('gHours'),
-        };
+        <svg class="mimic" viewBox="0 0 920 470">
+          <path id="pFuel" class="pipe" d="M220 80 H340"/>
+          <path id="pLO" class="pipe" d="M220 250 H340"/>
+          <path id="pJW" class="pipe" d="M220 330 H300 V300 H340"/>
+          <path id="pAir" class="pipe" d="M150 405 V360 H370"/>
+          <path id="pExh" class="pipe" d="M610 205 H710 V145"/>
 
-        // ============ BUILD ENGINE PISTONS ============
-        function buildPistons() {
-            els.engineBlock.innerHTML = '';
-            for (let i = 0; i < 6; i++) {
-                const piston = document.createElement('div');
-                piston.className = 'piston';
-                piston.id = 'piston' + i;
-                piston.style.height = '25px';
-                els.engineBlock.appendChild(piston);
-            }
-        }
-        buildPistons();
+          <rect class="sym" x="60" y="48" width="90" height="62" rx="5"/>
+          <text class="label" x="105" y="40" text-anchor="middle">FUEL SERVICE TANK</text>
+          <text class="value" x="105" y="85" text-anchor="middle">98%</text>
+          <circle id="fuelPumpSym" class="sym" cx="205" cy="80" r="18"/>
+          <text class="label" x="205" y="115" text-anchor="middle">FUEL BOOSTER</text>
 
-        // ============ UPDATE DISPLAYS ============
-        function updateDisplays() {
-            els.gRPM.textContent = Math.round(engine.rpm);
-            els.gTemp.textContent = Math.round(engine.temperature);
-            els.gOil.textContent = engine.oilPressure.toFixed(1);
-            els.gFuel.textContent = Math.round(engine.fuelFlow);
-            els.gExh.textContent = Math.round(engine.exhaustTemp);
-            els.gLoad.textContent = Math.round(engine.load);
-            els.gPower.textContent = Math.round(engine.power);
-            els.gTorque.textContent = Math.round(engine.torque);
-            els.gHours.textContent = engine.runHours.toFixed(1);
-            els.bigRPM.textContent = Math.round(engine.rpm);
-            els.throttlePct.textContent = engine.throttle + '%';
-        }
+          <rect class="sym" x="65" y="225" width="80" height="50" rx="4"/>
+          <text class="label" x="105" y="217" text-anchor="middle">L.O. SUMP</text>
+          <circle id="loPumpSym" class="sym" cx="205" cy="250" r="18"/>
+          <text class="label" x="205" y="286" text-anchor="middle">L.O. PUMP</text>
 
-        function updateAlarms() {
-            engine.alarms = [];
-            if (engine.running) {
-                if (engine.temperature > 95) engine.alarms.push({ msg: '🔥 HIGH COOLANT TEMP!', type: 'crit' });
-                else if (engine.temperature > 88) engine.alarms.push({ msg: '⚠ Coolant temp warning', type: 'warn' });
-                if (engine.oilPressure < 1.5 && engine.rpm > 20) engine.alarms.push({ msg: '🛢 LOW OIL PRESSURE!', type: 'crit' });
-                else if (engine.oilPressure < 2.5 && engine.rpm > 20) engine.alarms.push({ msg: '⚠ Oil pressure warning', type: 'warn' });
-                if (engine.exhaustTemp > 520) engine.alarms.push({ msg: '💨 HIGH EXHAUST TEMP!', type: 'crit' });
-                if (engine.load > 100) engine.alarms.push({ msg: '⚡ ENGINE OVERLOAD!', type: 'crit' });
-            }
-            if (engine.emergencyStop) engine.alarms.push({ msg: '🛑 EMERGENCY STOP ACTIVE', type: 'crit' });
+          <circle id="jwPumpSym" class="sym" cx="205" cy="330" r="18"/>
+          <text class="label" x="205" y="365" text-anchor="middle">J.W. CIRC PUMP</text>
 
-            els.alarmCount.textContent = engine.alarms.length;
-            if (engine.alarms.length === 0) {
-                els.alarmBox.innerHTML = '<span style="color:#4a5055;">No active alarms</span>';
-            } else {
-                els.alarmBox.innerHTML = engine.alarms.map(a =>
-                    `<div class="alarm-msg alarm-${a.type === 'crit' ? 'crit' : 'warn'}">${a.msg}</div>`
-                ).join('');
-            }
+          <rect class="sym" x="115" y="390" width="70" height="58" rx="10"/>
+          <text class="label" x="150" y="382" text-anchor="middle">AIR RECEIVER</text>
 
-            // Status light
-            const hasCritical = engine.alarms.some(a => a.type === 'crit');
-            if (engine.emergencyStop) {
-                els.statusLight.className = 'status-light light-red';
-                els.statusText.textContent = 'EMERGENCY STOP';
-            } else if (engine.running) {
-                els.statusLight.className = 'status-light light-green';
-                els.statusText.textContent = 'RUNNING';
-            } else {
-                els.statusLight.className = 'status-light light-amber';
-                els.statusText.textContent = 'STANDBY';
-            }
-            if (hasCritical && !engine.emergencyStop) {
-                els.statusLight.className = 'status-light light-red';
-            }
-        }
+          <rect class="sym" x="340" y="150" width="270" height="205" rx="8"/>
+          <rect x="340" y="150" width="270" height="28" rx="8" fill="#103b40"/>
+          <text class="label" x="475" y="168" text-anchor="middle" style="fill:#d9e9ed;font-size:12px">MAIN ENGINE</text>
 
-        function updatePistons() {
-            for (let i = 0; i < 6; i++) {
-                const piston = document.getElementById('piston' + i);
-                if (!piston) continue;
-                const isFiring = engine.running && engine.rpm > 5 && (engine.firingIdx % 6) === i;
-                if (engine.running) {
-                    piston.style.height = (20 + Math.random() * 18) + 'px';
-                } else {
-                    piston.style.height = '25px';
-                }
-                if (isFiring) {
-                    piston.classList.add('fire');
-                    setTimeout(() => piston.classList.remove('fire'), 120);
-                } else {
-                    piston.classList.remove('fire');
-                }
-            }
-        }
+          <g id="cylinders">
+            <rect x="365" y="198" width="25" height="45" class="sym"/>
+            <rect x="410" y="198" width="25" height="45" class="sym"/>
+            <rect x="455" y="198" width="25" height="45" class="sym"/>
+            <rect x="500" y="198" width="25" height="45" class="sym"/>
+            <rect x="545" y="198" width="25" height="45" class="sym"/>
+          </g>
 
-        // ============ CLOCK ============
-        function updateClock() {
-            const now = new Date();
-            els.clock.textContent = now.toTimeString().split(' ')[0];
-        }
+          <text id="rpmDisplay" x="475" y="295" text-anchor="middle" style="fill:#d9e9ed;font:bold 44px monospace">0</text>
+          <text class="unit" x="475" y="315" text-anchor="middle">RPM</text>
 
-        // ============ SIMULATION LOOP ============
-        let lastTime = performance.now();
-        function simulate(timestamp) {
-            const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
-            lastTime = timestamp;
+          <g id="flywheel">
+            <circle cx="560" cy="320" r="21" fill="none" stroke="#2b6475" stroke-width="3"/>
+            <line x1="560" y1="299" x2="560" y2="341" stroke="#2b6475" stroke-width="3"/>
+            <line x1="539" y1="320" x2="581" y2="320" stroke="#2b6475" stroke-width="3"/>
+          </g>
 
-            // Handle emergency stop
-            if (engine.emergencyStop) {
-                engine.running = false;
-                engine.targetRPM = 0;
-                els.throttle.value = 0;
-                engine.throttle = 0;
-            }
+          <circle class="sym" cx="710" cy="125" r="28"/>
+          <text class="label" x="710" y="88" text-anchor="middle">TURBOCHARGER</text>
 
-            // Calculate target RPM
-            if (engine.running && !engine.emergencyStop) {
-                engine.targetRPM = IDLE_RPM + (engine.throttle / 100) * (MAX_RPM - IDLE_RPM);
-            } else {
-                engine.targetRPM = 0;
-            }
+          <g transform="translate(650,185)">
+            <text class="label" y="-6">SCAV AIR</text><rect class="sym" width="105" height="40" rx="4"/>
+            <text class="value" id="scavVal" x="10" y="27">0.0</text><text class="unit" x="95" y="27" text-anchor="end">bar</text>
+          </g>
+          <g transform="translate(650,250)">
+            <text class="label" y="-6">EXH TEMP</text><rect class="sym" width="105" height="40" rx="4"/>
+            <text class="value" id="exhVal" x="10" y="27">35</text><text class="unit" x="95" y="27" text-anchor="end">°C</text>
+          </g>
+          <g transform="translate(650,315)">
+            <text class="label" y="-6">T/C SPEED</text><rect class="sym" width="105" height="40" rx="4"/>
+            <text class="value" id="tcVal" x="10" y="27">0</text><text class="unit" x="95" y="27" text-anchor="end">rpm</text>
+          </g>
 
-            // Smooth RPM transition
-            const rampSpeed = engine.running ? 10 : 20;
-            if (Math.abs(engine.rpm - engine.targetRPM) < 0.3) {
-                engine.rpm = engine.targetRPM;
-            } else {
-                engine.rpm += (engine.targetRPM - engine.rpm) * Math.min(rampSpeed * dt, 1);
-            }
-            if (engine.rpm < 0.05) engine.rpm = 0;
+          <g transform="translate(60,130)">
+            <text class="label" y="-6">FUEL INDEX</text><rect class="sym" width="105" height="40" rx="4"/>
+            <text class="value" id="fuelVal" x="10" y="27">0.0</text>
+          </g>
+          <g transform="translate(60,295)">
+            <text class="label" y="-6">L.O. PRESS</text><rect class="sym" width="105" height="40" rx="4"/>
+            <text class="value" id="loVal" x="10" y="27">0.0</text><text class="unit" x="95" y="27" text-anchor="end">bar</text>
+          </g>
+          <g transform="translate(170,295)">
+            <text class="label" y="-6">J.W. TEMP</text><rect class="sym" width="105" height="40" rx="4"/>
+            <text class="value" id="jwVal" x="10" y="27">25</text><text class="unit" x="95" y="27" text-anchor="end">°C</text>
+          </g>
+          <g transform="translate(60,390)">
+            <text class="label" y="-6">START AIR</text><rect class="sym" width="105" height="40" rx="4"/>
+            <text class="value" id="airVal" x="10" y="27">30.0</text><text class="unit" x="95" y="27" text-anchor="end">bar</text>
+          </g>
+        </svg>
 
-            // Derived parameters
-            const rpmFrac = engine.rpm / MAX_RPM;
-            engine.load = engine.running ? engine.throttle * (0.4 + 0.6 * rpmFrac) : 0;
-            engine.power = rpmFrac * MAX_POWER * (engine.throttle / 100);
-            engine.torque = engine.rpm > 0 ? (engine.power * 9550) / Math.max(engine.rpm * 10, 1) : 0;
-            engine.fuelFlow = engine.running ? (engine.power / MAX_POWER) * 1800 + 15 : 0;
+        <div class="controls">
+          <button class="ctrl" data-key="loPump">L.O. Priming Pump <span class="led"></span></button>
+          <button class="ctrl" data-key="jwPump">J.W. Preheat/Circ. <span class="led"></span></button>
+          <button class="ctrl" data-key="fuelPump">Fuel Booster Pump <span class="led"></span></button>
+          <button class="ctrl warn" data-key="turningGear">Turning Gear <span class="led"></span></button>
+          <button class="ctrl warn" data-key="indicatorCocks">Indicator Cocks <span class="led"></span></button>
+          <button class="ctrl" data-key="airValve">Starting Air Valve <span class="led"></span></button>
+          <button class="action start" id="startBtn">ENGAGE STARTING AIR</button>
+          <button class="action" id="stopBtn">NORMAL STOP</button>
+          <button class="action estop" id="estopBtn">EMERGENCY STOP</button>
+        </div>
 
-            // Temperature
-            const targetTemp = engine.running ? 25 + (engine.load / 100) * 75 : 25;
-            engine.temperature += (targetTemp - engine.temperature) * Math.min(0.5 * dt, 1);
+        <div class="tele" id="telegraph">
+          <button data-order="STOP" class="active">STOP</button>
+          <button data-order="DEAD SLOW">DEAD SLOW</button>
+          <button data-order="SLOW">SLOW</button>
+          <button data-order="HALF">HALF</button>
+          <button data-order="FULL">FULL</button>
+        </div>
+      </div>
 
-            // Oil pressure
-            const targetOil = engine.running ? (engine.rpm / MAX_RPM) * 4.5 : 0;
-            engine.oilPressure += (targetOil - engine.oilPressure) * Math.min(8 * dt, 1);
+      <div class="panel" style="margin-top:10px">
+        <h2>Live Trends</h2>
+        <canvas id="trend" width="900" height="220"></canvas>
+      </div>
+    </section>
 
-            // Exhaust
-            const targetExh = engine.running ? 80 + (engine.load / 100) * 470 : 25;
-            engine.exhaustTemp += (targetExh - engine.exhaustTemp) * Math.min(4 * dt, 1);
+    <aside>
+      <div class="panel">
+        <h2>Instructor Fault Injection</h2>
+        <div class="faults">
+          <button class="faultbtn" data-fault="loFail">L.O. Pump Fail</button>
+          <button class="faultbtn" data-fault="jwOverheat">J.W. Overheat</button>
+          <button class="faultbtn" data-fault="airLow">Start Air Low</button>
+          <button class="faultbtn" data-fault="fuelTrip">Fuel Pump Trip</button>
+          <button class="faultbtn" data-fault="overspeed">Overspeed</button>
+          <button class="faultbtn" data-fault="sensorFail">RPM Sensor Fail</button>
+        </div>
+        <div class="toolbar" style="margin-top:8px">
+          <button id="ackBtn">ACKNOWLEDGE</button>
+          <button id="alarmResetBtn">ALARM RESET</button>
+          <button id="resetBtn">FULL RESET</button>
+        </div>
+      </div>
 
-            // Run hours
-            if (engine.running) engine.runHours += dt / 3600;
+      <div class="panel" style="margin-top:10px">
+        <h2>Active Alarm & Event List</h2>
+        <div class="list" id="alarmList"></div>
+      </div>
 
-            // Firing animation
-            if (engine.running && engine.rpm > 5) {
-                const fireInterval = 60 / engine.rpm / 6;
-                engine.fireTimer += dt;
-                if (engine.fireTimer >= fireInterval) {
-                    engine.fireTimer = 0;
-                    engine.firingIdx = (engine.firingIdx + 1) % 6;
-                }
-            }
+      <div class="panel" style="margin-top:10px">
+        <h2>Start-up Procedure</h2>
+        <ol class="steps" id="steps"></ol>
+      </div>
 
-            // Update UI
-            updateDisplays();
-            updateAlarms();
-            updatePistons();
-            updateClock();
+      <div class="panel" style="margin-top:10px">
+        <h2>Event Log</h2>
+        <div class="log" id="log"></div>
+      </div>
+    </aside>
+  </div>
+  <div class="footer">Training simulation only. Alarm limits and operating procedures must be matched to the actual maker's manual and vessel SMS before formal use.</div>
+</div>
 
-            requestAnimationFrame(simulate);
-        }
+<script>
+const RPM_ORDER={"STOP":0,"DEAD SLOW":42,"SLOW":65,"HALF":88,"FULL":112};
+const FUEL_ORDER={"STOP":0,"DEAD SLOW":2.8,"SLOW":4.4,"HALF":6.3,"FULL":8.4};
 
-        // ============ EVENT HANDLERS ============
-        els.btnStart.addEventListener('click', () => {
-            console.log('START clicked');
-            if (engine.emergencyStop) {
-                engine.emergencyStop = false;
-            }
-            if (!engine.running && !engine.emergencyStop) {
-                engine.running = true;
-                if (engine.throttle < 15) {
-                    engine.throttle = 15;
-                    els.throttle.value = 15;
-                }
-            }
-        });
+const S={
+  mode:"guided",paused:false,sound:true,running:false,starting:false,trip:false,
+  loPump:false,jwPump:false,fuelPump:false,turningGear:true,indicatorCocks:false,airValve:false,
+  order:"STOP",lo:0,jw:25,air:30,rpm:0,scav:0,exh:35,tc:0,fuel:0,phase:0,blew:false,
+  score:100, faults:{loFail:false,jwOverheat:false,airLow:false,fuelTrip:false,overspeed:false,sensorFail:false},
+  trend:{rpm:[],lo:[],jw:[]}
+};
 
-        els.btnStop.addEventListener('click', () => {
-            console.log('STOP clicked');
-            engine.running = false;
-            engine.targetRPM = 0;
-            els.throttle.value = 0;
-            engine.throttle = 0;
-        });
+let alarms=[], audioCtx=null;
 
-        els.btnEmergency.addEventListener('click', () => {
-            console.log('EMERGENCY clicked');
-            engine.emergencyStop = true;
-            engine.running = false;
-            engine.targetRPM = 0;
-            els.throttle.value = 0;
-            engine.throttle = 0;
-        });
+function time(){return new Date().toLocaleTimeString([], {hour12:false})}
+function approach(a,b,r,dt){return a+(b-a)*Math.min(1,r*dt)}
+function log(text,type="ev"){
+  const el=document.getElementById("log");
+  el.insertAdjacentHTML("afterbegin",`<div><span>${time()} </span><span class="${type}">${text}</span></div>`);
+}
+function penalty(points,msg){
+  if(S.mode==="assessment"){S.score=Math.max(0,S.score-points);log(`Penalty -${points}: ${msg}`,"al")}
+}
+function beep(){
+  if(!S.sound)return;
+  try{
+    audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.frequency.value=750;g.gain.value=.035;o.connect(g);g.connect(audioCtx.destination);
+    o.start();o.stop(audioCtx.currentTime+.12);
+  }catch(e){}
+}
+function alarm(tag,text,condition=true){
+  let a=alarms.find(x=>x.tag===tag);
+  if(condition){
+    if(!a){
+      alarms.unshift({tag,text,time:time(),acked:false,active:true});
+      log(`${tag} ${text}`,"al");beep();
+    }else a.active=true;
+  }else if(a)a.active=false;
+  renderAlarms();
+}
+function renderAlarms(){
+  alarms=alarms.filter(a=>a.active || !a.acked);
+  const active=alarms.filter(a=>a.active);
+  const banner=document.getElementById("alarmBanner");
+  banner.classList.toggle("active",active.length>0 && !active.every(a=>a.acked));
+  document.getElementById("alarmText").textContent=active.length?`${active[0].tag} ${active[0].text}`:"NO ACTIVE ALARMS";
+  document.getElementById("alarmList").innerHTML=alarms.length?alarms.map(a=>`
+    <div class="row ${a.active?(a.acked?"acked":"alarm"):"clear"}">
+      <span>${a.time}</span><span>${a.tag}</span><span>${a.text}</span><span>${a.active?(a.acked?"ACK":"ACT"):"CLR"}</span>
+    </div>`).join(""):'<div class="row"><span>--</span><span>--</span><span>No alarms</span><span>OK</span></div>';
+}
 
-        els.throttle.addEventListener('input', () => {
-            engine.throttle = parseInt(els.throttle.value);
-            console.log('Throttle:', engine.throttle);
-        });
+const steps=[
+  ["Start L.O. priming pump",()=>S.loPump],
+  ["Preheat J.W. above 45°C",()=>S.jwPump&&S.jw>=45],
+  ["Start fuel booster pump",()=>S.fuelPump],
+  ["Disengage turning gear",()=>!S.turningGear],
+  ["Open indicator cocks",()=>S.indicatorCocks||S.blew],
+  ["Open starting air valve",()=>S.airValve],
+  ["Blow through engine",()=>S.blew],
+  ["Close indicator cocks",()=>S.blew&&!S.indicatorCocks],
+  ["Set DEAD SLOW order",()=>S.order!=="STOP"],
+  ["Start engine",()=>S.running]
+];
+function renderSteps(){
+  if(S.mode==="free"){document.getElementById("steps").innerHTML="<li>Checklist hidden in FREE MODE</li>";return}
+  let found=false;
+  document.getElementById("steps").innerHTML=steps.map(([t,f])=>{
+    const done=f();let c=done?"done":"";
+    if(!done&&!found){c="active";found=true}
+    return `<li class="${c}">${done?"✓ ":""}${t}</li>`
+  }).join("");
+}
 
-        // Keyboard shortcuts
-        document.addEventListener('keydown', (e) => {
-            const key = e.key.toLowerCase();
-            if (key === 's') { e.preventDefault(); els.btnStart.click(); }
-            if (key === 'x') { e.preventDefault(); els.btnStop.click(); }
-            if (key === 'e') { e.preventDefault(); els.btnEmergency.click(); }
-            if (key === 'arrowup') {
-                e.preventDefault();
-                engine.throttle = Math.min(100, engine.throttle + 5);
-                els.throttle.value = engine.throttle;
-                engine.throttle = parseInt(els.throttle.value);
-            }
-            if (key === 'arrowdown') {
-                e.preventDefault();
-                engine.throttle = Math.max(0, engine.throttle - 5);
-                els.throttle.value = engine.throttle;
-                engine.throttle = parseInt(els.throttle.value);
-            }
-        });
+function setOrder(order){
+  S.order=order;
+  document.querySelectorAll("#telegraph button").forEach(b=>b.classList.toggle("active",b.dataset.order===order));
+  log(`Telegraph order: ${order}`);
+}
 
-        // ============ START SIMULATION ============
-        updateDisplays();
-        updateAlarms();
-        updateClock();
-        requestAnimationFrame(simulate);
-        console.log('✅ Engine Control Room Simulator is RUNNING');
-        console.log('   Click "START ENGINE" or press [S] key');
-        console.log('   Use throttle slider or [↑↓] arrow keys');
-    </script>
+function trip(tag,text){
+  if(S.trip)return;
+  S.trip=true;S.running=false;S.starting=false;setOrder("STOP");
+  alarm(tag,text,true);log(`ENGINE TRIP: ${text}`,"al");penalty(15,text);
+}
+
+function tick(){
+  if(S.paused)return;
+  const dt=.12;
+
+  if(S.faults.airLow)S.air=approach(S.air,8,.8,dt);
+  else if(S.starting&&S.airValve)S.air=Math.max(0,S.air-5.5*dt);
+  else S.air=approach(S.air,30,.04,dt);
+
+  let loTarget=S.loPump?2.7:0;
+  if(S.running)loTarget=3.3;
+  if(S.faults.loFail)loTarget=.25;
+  S.lo=approach(S.lo,loTarget,.9,dt);
+
+  let jwTarget=S.jwPump?52:25;
+  if(S.running)jwTarget=80;
+  if(S.faults.jwOverheat)jwTarget=102;
+  S.jw=approach(S.jw,jwTarget,.16,dt);
+
+  if(S.faults.fuelTrip)S.fuelPump=false;
+
+  const motoring=S.starting&&S.airValve&&S.air>15&&!S.turningGear;
+  const canFire=motoring&&S.order!=="STOP"&&S.fuelPump&&S.lo>1.5&&S.jw>40&&!S.indicatorCocks&&!S.trip;
+
+  if(motoring&&S.indicatorCocks&&!S.blew){S.blew=true;log("Engine blown through on starting air","ok")}
+  if(canFire&&!S.running){S.running=true;S.starting=false;log("Combustion established","ok")}
+
+  let rpmTarget=0;
+  if(S.running)rpmTarget=RPM_ORDER[S.order];
+  else if(motoring)rpmTarget=S.indicatorCocks?25:45;
+  if(S.faults.overspeed&&S.running)rpmTarget=135;
+  S.rpm=approach(S.rpm,rpmTarget,S.running?.55:1.2,dt);
+
+  S.scav=Math.max(0,S.rpm/112*2.4);
+  S.tc=S.rpm*185;
+  S.fuel=S.running?FUEL_ORDER[S.order]:0;
+  S.exh=approach(S.exh,S.running?170+S.rpm/112*230:35,.25,dt);
+
+  alarm("PL1201","L.O. INLET PRESSURE LOW",S.running&&S.lo<1.5);
+  alarm("TH1300","J.W. OUTLET TEMPERATURE HIGH",S.jw>90);
+  alarm("PAL1400","STARTING AIR PRESSURE LOW",S.air<15);
+  alarm("PS1500","FUEL BOOSTER PUMP TRIPPED",S.faults.fuelTrip);
+  if(S.running&&S.lo<1.0)trip("XL1201","LOW L.O. PRESSURE");
+  if(S.rpm>120)trip("XS1010","ENGINE OVERSPEED");
+
+  S.phase+=S.rpm*.013;
+  updateTrend();
+  render();
+}
+
+function updateTrend(){
+  for(const k of ["rpm","lo","jw"]){S.trend[k].push(S[k]);if(S.trend[k].length>150)S.trend[k].shift()}
+  const c=document.getElementById("trend"),ctx=c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.strokeStyle="#173741";ctx.lineWidth=1;
+  for(let y=20;y<c.height;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke()}
+  function plot(arr,max,stroke){
+    ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.beginPath();
+    arr.forEach((v,i)=>{const x=i/(149)*(c.width-20)+10,y=c.height-10-(v/max)*(c.height-25);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+    ctx.stroke();
+  }
+  plot(S.trend.rpm,140,"#42c8e8");plot(S.trend.lo,5,"#36e28a");plot(S.trend.jw,120,"#f3c541");
+  ctx.fillStyle="#42c8e8";ctx.fillText("RPM",10,14);
+  ctx.fillStyle="#36e28a";ctx.fillText("L.O.",55,14);
+  ctx.fillStyle="#f3c541";ctx.fillText("J.W.",100,14);
+}
+
+function render(){
+  document.getElementById("rpmDisplay").textContent=S.faults.sensorFail?"---":Math.round(S.rpm);
+  document.getElementById("loVal").textContent=S.lo.toFixed(1);
+  document.getElementById("jwVal").textContent=S.jw.toFixed(0);
+  document.getElementById("airVal").textContent=S.air.toFixed(1);
+  document.getElementById("scavVal").textContent=S.scav.toFixed(1);
+  document.getElementById("exhVal").textContent=S.exh.toFixed(0);
+  document.getElementById("tcVal").textContent=Math.round(S.tc);
+  document.getElementById("fuelVal").textContent=S.fuel.toFixed(1);
+  document.getElementById("score").textContent=S.score;
+
+  const status=document.getElementById("status");
+  status.className="status";
+  if(S.trip){status.classList.add("alarm");status.textContent="TRIPPED"}
+  else if(S.running){status.classList.add("run");status.textContent="RUNNING"}
+  else if(S.starting){status.classList.add("start");status.textContent="STARTING"}
+  else status.textContent="STOPPED";
+
+  document.querySelectorAll(".ctrl").forEach(b=>b.classList.toggle("on",!!S[b.dataset.key]));
+  document.getElementById("loPumpSym").classList.toggle("runfill",S.loPump&&!S.faults.loFail);
+  document.getElementById("jwPumpSym").classList.toggle("runfill",S.jwPump);
+  document.getElementById("fuelPumpSym").classList.toggle("runfill",S.fuelPump&&!S.faults.fuelTrip);
+
+  const flow=(id,on,color)=>{const e=document.getElementById(id);e.classList.toggle("flow",on);e.style.stroke=on?color:""}
+  flow("pLO",S.loPump&&!S.faults.loFail,"#36e28a");
+  flow("pJW",S.jwPump,"#42c8e8");
+  flow("pFuel",S.fuelPump&&!S.faults.fuelTrip,"#f3c541");
+  flow("pAir",S.starting&&S.airValve,"#19c5c9");
+  flow("pExh",S.running,"#ff5147");
+  document.getElementById("flywheel").setAttribute("transform",`rotate(${S.phase*57.3} 560 320)`);
+  renderSteps();renderAlarms();
+}
+
+document.querySelectorAll(".ctrl").forEach(b=>b.onclick=()=>{
+  const k=b.dataset.key;
+  if(k==="turningGear"&&S.running){log("Turning gear interlocked while engine is running","al");penalty(3,"Attempted turning gear engagement");return}
+  if(k==="indicatorCocks"&&S.running){log("Indicator cocks interlocked while engine is running","al");penalty(3,"Attempted to open indicator cocks");return}
+  S[k]=!S[k];log(`${b.childNodes[0].textContent.trim()} ${S[k]?"ON":"OFF"}`);render();
+});
+
+document.querySelectorAll("#telegraph button").forEach(b=>b.onclick=()=>{
+  if(!S.running&&b.dataset.order!=="STOP"&&!S.fuelPump)penalty(2,"Telegraph order selected before fuel system ready");
+  setOrder(b.dataset.order);render();
+});
+
+document.getElementById("startBtn").onclick=()=>{
+  if(S.trip){log("Start blocked: trip reset required","al");return}
+  const blocks=[];
+  if(S.turningGear)blocks.push("turning gear engaged");
+  if(!S.airValve)blocks.push("starting air valve shut");
+  if(S.air<15)blocks.push("starting air pressure low");
+  if(S.lo<1.5)blocks.push("L.O. pressure low");
+  if(S.jw<40)blocks.push("J.W. temperature low");
+  if(blocks.length){log("START BLOCKED: "+blocks.join(", "),"al");penalty(4,"Incorrect start attempt");return}
+  S.starting=!S.starting;log(S.starting?"Starting air admitted":"Starting air released");render();
+};
+
+document.getElementById("stopBtn").onclick=()=>{S.running=false;S.starting=false;setOrder("STOP");log("Normal stop initiated");render()};
+document.getElementById("estopBtn").onclick=()=>trip("ES1000","EMERGENCY STOP ACTIVATED");
+
+document.querySelectorAll(".faultbtn").forEach(b=>b.onclick=()=>{
+  const f=b.dataset.fault;S.faults[f]=!S.faults[f];b.classList.toggle("on",S.faults[f]);
+  log(`${b.textContent}: ${S.faults[f]?"INJECTED":"CLEARED"}`,S.faults[f]?"al":"ok");render();
+});
+
+document.getElementById("ackBtn").onclick=()=>{alarms.forEach(a=>a.acked=true);log("Alarms acknowledged");renderAlarms()};
+document.getElementById("alarmResetBtn").onclick=()=>{
+  alarms=alarms.filter(a=>a.active);
+  if(!alarms.some(a=>a.active)){S.trip=false;log("Trip and alarm reset","ok")}
+  else log("Reset blocked: active alarm condition remains","al");
+  render();
+};
+
+function reset(){
+  Object.assign(S,{
+    paused:false,running:false,starting:false,trip:false,loPump:false,jwPump:false,fuelPump:false,
+    turningGear:true,indicatorCocks:false,airValve:false,order:"STOP",lo:0,jw:25,air:30,
+    rpm:0,scav:0,exh:35,tc:0,fuel:0,phase:0,blew:false,score:100,
+    faults:{loFail:false,jwOverheat:false,airLow:false,fuelTrip:false,overspeed:false,sensorFail:false},
+    trend:{rpm:[],lo:[],jw:[]}
+  });
+  alarms=[];document.querySelectorAll(".faultbtn").forEach(b=>b.classList.remove("on"));
+  setOrder("STOP");document.getElementById("log").innerHTML="";log("Simulator reset to cold condition","ok");render();
+}
+document.getElementById("resetBtn").onclick=reset;
+
+document.getElementById("mode").onchange=e=>{S.mode=e.target.value;log(`Mode changed to ${S.mode.toUpperCase()}`);render()};
+document.getElementById("pauseBtn").onclick=e=>{S.paused=!S.paused;e.target.textContent=S.paused?"RESUME":"PAUSE";log(S.paused?"Simulation paused":"Simulation resumed")};
+document.getElementById("soundBtn").onclick=e=>{S.sound=!S.sound;e.target.textContent=S.sound?"SOUND ON":"SOUND OFF"};
+
+document.getElementById("loadScenario").onclick=()=>{
+  reset();
+  const sc=document.getElementById("scenario").value;
+  if(sc==="blackout"){S.air=18;S.jw=35;log("Scenario loaded: blackout recovery")}
+  if(sc==="lofail"){S.faults.loFail=true;document.querySelector('[data-fault="loFail"]').classList.add("on");log("Scenario loaded: L.O. pressure failure","al")}
+  if(sc==="overheat"){S.faults.jwOverheat=true;document.querySelector('[data-fault="jwOverheat"]').classList.add("on");log("Scenario loaded: J.W. overheat","al")}
+  render();
+};
+
+setInterval(()=>document.getElementById("clock").textContent=time(),1000);
+setInterval(tick,120);
+log("Simulator initialized — cold-start procedure ready","ok");
+render();
+</script>
 </body>
 </html>
